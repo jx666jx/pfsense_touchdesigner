@@ -163,30 +163,27 @@ def fetch_pfs_wan_ip(
     return None
 
 
-def fetch_public_ip(session: requests.Session) -> Optional[str]:
-    """Query ifconfig.io/ip for the public IPv4 address.
+def fetch_public_ip() -> Optional[str]:
+    """Query IPv4-only public IP endpoints without sending pfSense headers."""
+    endpoints = [
+        "https://api.ipify.org",
+        "https://icanhazip.com",
+        "https://checkip.amazonaws.com",
+    ]
+    headers = {"User-Agent": "curl/8.0"}
 
-    Args:
-        session: Requests session used to perform the request.
-
-    Returns:
-        The public IPv4 string if successful and valid, otherwise None.
-    """
-    url = "https://ifconfig.io/ip"
-    try:
-        resp = session.get(url, timeout=TIMEOUT)
-    except requests.RequestException:
-        return None
-
-    if resp.status_code != 200:
-        return None
-
-    text = resp.text.strip()
-    # Validate
-    if re.match(r"^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$", text):
-        parts = text.split(".")
-        if all(0 <= int(p) <= 255 for p in parts):
-            return text
+    for url in endpoints:
+        try:
+            resp = requests.get(url, headers=headers, timeout=TIMEOUT)
+            if resp.status_code != 200:
+                continue
+            text = resp.text.strip()
+            if re.match(r"^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$", text):
+                parts = text.split(".")
+                if all(0 <= int(p) <= 255 for p in parts):
+                    return text
+        except requests.RequestException:
+            continue
     return None
 
 
@@ -226,27 +223,25 @@ def main() -> None:
         print_error("ERROR: Could not determine pfSense WAN IP via API.")
         sys.exit(2)
 
-    public_ip = fetch_public_ip(session)
+    public_ip = fetch_public_ip()
     if not public_ip:
         print_error("ERROR: Could not determine public IP via ifconfig.io")
         sys.exit(3)
 
-    if 'td' in sys.modules:
-        op('vpn_output').clear()
+    if "td" in sys.modules:
+        op("vpn_output").clear()
         if wan_ip == public_ip:
-            op('vpn_status').par.const0value = 1
-            op('vpn_output').write('Stream Ready')
+            op("vpn_status").par.const0value = 1
+            op("vpn_output").write("Stream Ready")
         else:
-            op('vpn_status').par.const0value = 0
-            op('vpn_output').write('VPN IP: (' + public_ip + ') ')
+            op("vpn_status").par.const0value = 0
+            op("vpn_output").write("VPN IP: (" + public_ip + ") ")
     else:
         # Compare and print colored results
         if wan_ip == public_ip:
             print(f"{GREEN}direct: {RESET} WAN ({wan_ip}) == Public ({public_ip})")
         else:
-            print(
-                f"{YELLOW}vpn: {RESET} WAN ({wan_ip}) != Public ({public_ip})"
-            )
+            print(f"{YELLOW}vpn: {RESET} WAN ({wan_ip}) != Public ({public_ip})")
 
 
 main()
