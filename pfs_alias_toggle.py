@@ -167,7 +167,10 @@ def main():
 
     # PATCH update
     payload = {
-        "id": str(pfs_alias_id),
+        "id": int(pfs_alias_id) if str(pfs_alias_id).isdigit() else str(pfs_alias_id),
+        "name": alias_obj.get("name"),
+        "type": alias_obj.get("type", "host"),
+        "descr": alias_obj.get("descr", ""),
         "address": addresses_updated,
         "detail": details_updated,
         "apply": True,
